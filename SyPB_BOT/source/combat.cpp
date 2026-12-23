@@ -1635,7 +1635,7 @@ void Bot::CombatFight(void)
 		m_moveSpeed = -m_iMaxSpeed;
 		m_duckTime = g_pGlobals->time - (m_frameInterval * 4.0f);
 	}
-	else if (IsZombieMode() && !m_isZombieBot && !FNullEnt(m_enemy) && IsZombieEntity(m_enemy))
+	else if (IsZombieMode() && !m_isZombieBot && !sypb_zm_escape.GetBool() && !FNullEnt(m_enemy) && IsZombieEntity(m_enemy))
 	{
 		// CSN:S-style active kiting: backpedal at full speed when a zombie closes in
 		const float zombieDist = (pev->origin - GetEntityOrigin(m_enemy)).GetLength2D();

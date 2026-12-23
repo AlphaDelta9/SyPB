@@ -32,6 +32,7 @@
 ConVar sypb_debuggoal("sypb_debuggoal", "-1");
 ConVar sypb_followuser ("sypb_followuser", "3");
 ConVar sypb_knifemode ("sypb_knifemode", "0");
+ConVar sypb_zm_escape ("sypb_zm_escape", "0");
 ConVar sypb_spraypaints ("sypb_spraypaints", "1");
 ConVar sypb_restrictweapons ("sypb_restrictweapons", "ump45;p90;elite;tmp;mac10;m3;xm1014");
 
@@ -373,6 +374,13 @@ void Bot::ZmCampPointAction(void)
 	// SyPB Pro P.47 - Zombie Mode Human Camp Action
 	if (g_waypoint->m_zmHmPoints.IsEmpty())
 		return;
+
+	if (sypb_zm_escape.GetBool ())
+	{
+		m_zhCampPointIndex = -1;
+		m_checkCampPointTime = 0.0f;
+		return;
+	}
 
 	float campAction = 0.0f;
 	static int campPointWaypointIndex = -1;
