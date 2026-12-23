@@ -1626,6 +1626,24 @@ void Bot::CombatFight(void)
 		m_moveSpeed = -m_iMaxSpeed;
 		m_duckTime = g_pGlobals->time - (m_frameInterval * 4.0f);
 	}
+	else if (IsZombieMode() && !m_isZombieBot && !FNullEnt(m_enemy) && IsZombieEntity(m_enemy))
+	{
+		// CSN:S-style active kiting: backpedal at full speed when a zombie closes in
+		const float zombieDist = (pev->origin - GetEntityOrigin(m_enemy)).GetLength2D();
+		if (zombieDist <= 340.0f)
+		{
+			m_moveSpeed = -m_iMaxSpeed;
+			m_duckTime = g_pGlobals->time - (m_frameInterval * 4.0f);
+
+			if (m_strafeSpeed == 0.0f)
+			{
+				if (m_combatStrafeDir == 0 && !CheckWallOnLeft())
+					m_strafeSpeed = -GetWalkSpeed();
+				else if (m_combatStrafeDir != 0 && !CheckWallOnRight())
+					m_strafeSpeed = GetWalkSpeed();
+			}
+		}
+	}
 
 	if (!IsInWater() && !IsOnLadder())
 	{

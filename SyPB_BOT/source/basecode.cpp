@@ -428,9 +428,23 @@ void Bot::ZmCampPointAction(void)
 	
 	if (m_checkCampPointTime != 0.0f && m_checkCampPointTime < g_pGlobals->time)
 	{
-		m_zhCampPointIndex = campPointWaypointIndex;
+		// Coordinate WAYPOINT_ZMHMCAMP across human bots (max 2 bots per camp point)
+		int botsAtCampPoint = 0;
+		for (int i = 0; i < g_maxClients; i++)
+		{
+			Bot *otherBot = g_botManager->GetBot(i);
+			if (otherBot == null || otherBot == this || !otherBot->m_isAlive || otherBot->m_isZombieBot)
+				continue;
 
-		PushTask(TASK_CAMP, TASKPRI_CAMP, -1, g_pGlobals->time + 120.0f, true);
+			if (otherBot->m_zhCampPointIndex == campPointWaypointIndex)
+				botsAtCampPoint++;
+		}
+
+		if (botsAtCampPoint < 2)
+		{
+			m_zhCampPointIndex = campPointWaypointIndex;
+			PushTask(TASK_CAMP, TASKPRI_CAMP, -1, g_pGlobals->time + 120.0f, true);
+		}
 
 		m_checkCampPointTime = 0.0f;
 	}
