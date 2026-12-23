@@ -5066,8 +5066,8 @@ void Bot::BotDebugModeMsg(void)
 				break;
 			}
 
-			char weaponName[80], aimFlags[32], botType[32];
-			char enemyName[80], pickName[80];
+			char weaponName[80] = "", aimFlags[128] = "", botType[32] = "";
+			char enemyName[80] = "", pickName[80] = "";
 
 			float enemyDistance = 0.0f;
 			if (IsAlive(m_enemy))
@@ -5077,15 +5077,15 @@ void Bot::BotDebugModeMsg(void)
 
 			// SyPB Pro P.42 - small improve
 			if (IsAlive(m_enemy))
-				sprintf(enemyName, "[E]: %s", GetEntityName(m_enemy));
+				snprintf(enemyName, sizeof(enemyName), "[E]: %s", GetEntityName(m_enemy));
 			else if (IsAlive(m_moveTargetEntity))
-				sprintf(enemyName, "[MT]: %s", GetEntityName(m_moveTargetEntity));
+				snprintf(enemyName, sizeof(enemyName), "[MT]: %s", GetEntityName(m_moveTargetEntity));
 			else if (IsAlive(m_lastEnemy))
-				sprintf(enemyName, "[LE]: %s", GetEntityName(m_lastEnemy));
+				snprintf(enemyName, sizeof(enemyName), "[LE]: %s", GetEntityName(m_lastEnemy));
 			else
-				sprintf(enemyName, ": %s", GetEntityName(null));
+				snprintf(enemyName, sizeof(enemyName), ": %s", GetEntityName(null));
 
-			sprintf(pickName, "%s", GetEntityName(m_pickupItem));
+			snprintf(pickName, sizeof(pickName), "%s", GetEntityName(m_pickupItem));
 
 			WeaponSelect *selectTab = &g_weaponSelect[0];
 			char weaponCount = 0;
@@ -5097,7 +5097,7 @@ void Bot::BotDebugModeMsg(void)
 			}
 
 			// set the aim flags
-			sprintf(aimFlags, "%s%s%s%s%s%s%s%s",
+			snprintf(aimFlags, sizeof(aimFlags), "%s%s%s%s%s%s%s%s",
 				m_aimFlags & AIM_NAVPOINT ? " NavPoint" : "",
 				m_aimFlags & AIM_CAMP ? " CampPoint" : "",
 				m_aimFlags & AIM_PREDICTENEMY ? " PredictEnemy" : "",
@@ -5108,7 +5108,7 @@ void Bot::BotDebugModeMsg(void)
 				m_aimFlags & AIM_OVERRIDE ? " Override" : "");
 
 			// set the bot type
-			sprintf(botType, "%s%s%s", m_personality == PERSONALITY_RUSHER ? "Rusher" : "",
+			snprintf(botType, sizeof(botType), "%s%s%s", m_personality == PERSONALITY_RUSHER ? "Rusher" : "",
 				m_personality == PERSONALITY_CAREFUL ? "Careful" : "",
 				m_personality == PERSONALITY_NORMAL ? "Normal" : "");
 
@@ -5118,53 +5118,53 @@ void Bot::BotDebugModeMsg(void)
 				switch (m_currentWeapon)
 				{
 				case WEAPON_HEGRENADE:
-					sprintf(weaponName, "weapon_hegrenade");
+					snprintf(weaponName, sizeof(weaponName), "weapon_hegrenade");
 					break;
 
 				case WEAPON_FBGRENADE:
-					sprintf(weaponName, "weapon_flashbang");
+					snprintf(weaponName, sizeof(weaponName), "weapon_flashbang");
 					break;
 
 				case WEAPON_SMGRENADE:
-					sprintf(weaponName, "weapon_smokegrenade");
+					snprintf(weaponName, sizeof(weaponName), "weapon_smokegrenade");
 					break;
 
 				case WEAPON_C4:
-					sprintf(weaponName, "weapon_c4");
+					snprintf(weaponName, sizeof(weaponName), "weapon_c4");
 					break;
 
 				default:
-					sprintf(weaponName, "Unknown! (%d)", m_currentWeapon);
+					snprintf(weaponName, sizeof(weaponName), "Unknown! (%d)", m_currentWeapon);
 				}
 			}
 			else
-				sprintf(weaponName, selectTab->weaponName);
+				snprintf(weaponName, sizeof(weaponName), "%s", selectTab->weaponName);
 
-			char gamemodName[80];
+			char gamemodName[80] = "UNKNOWN MODE";
 			switch (g_gameMode)
 			{
 			case MODE_BASE:
-				sprintf(gamemodName, "Normal");
+				snprintf(gamemodName, sizeof(gamemodName), "Normal");
 				break;
 
 			case MODE_DM:
-				sprintf(gamemodName, "DeathMatch");
+				snprintf(gamemodName, sizeof(gamemodName), "DeathMatch");
 				break;
 
 			case MODE_ZP:
-				sprintf(gamemodName, "Zombie");
+				snprintf(gamemodName, sizeof(gamemodName), "Zombie");
 				break;
 
 			case MODE_NOTEAM:
-				sprintf(gamemodName, "No Team");
+				snprintf(gamemodName, sizeof(gamemodName), "No Team");
 				break;
 
 			case MODE_ZH:
-				sprintf(gamemodName, "Zombie Hell");
+				snprintf(gamemodName, sizeof(gamemodName), "Zombie Hell");
 				break;
 
 			default:
-				sprintf(gamemodName, "UNKNOWN MODE");
+				snprintf(gamemodName, sizeof(gamemodName), "UNKNOWN MODE");
 			}
 
 			PathNode *navid = &m_navNode[0];
@@ -5184,9 +5184,12 @@ void Bot::BotDebugModeMsg(void)
 			}
 
 			const int client = ENTINDEX (m_iEntity) - 1;
+			const int clientWpIndex = (client >= 0 && client < 32) ? g_clients[client].wpIndex : -1;
+			const int clientWpIndex2 = (client >= 0 && client < 32) ? g_clients[client].wpIndex2 : -1;
+			const char *shortWeaponName = (strncmp(weaponName, "weapon_", 7) == 0) ? &weaponName[7] : weaponName;
 
 			char outputBuffer[1024];
-			sprintf(outputBuffer, "\n\n\n\n\n\n\n Game Mode: %s"
+			snprintf(outputBuffer, sizeof(outputBuffer), "\n\n\n\n\n\n\n Game Mode: %s"
 				"\n [%s] \n Task: %s  AimFlags:%s \n"
 				"Weapon: %s  Clip: %d   Ammo: %d \n"
 				"Type: %s  Money: %d  Bot Ai: %s \n"
@@ -5199,13 +5202,13 @@ void Bot::BotDebugModeMsg(void)
 				"Check Terran: %d  Stuck: %d \n enemyDistance: %.2f \n %d : %d : %d",
 				gamemodName,
 				GetEntityName(m_iEntity), taskName, aimFlags,
-				&weaponName[7], GetAmmoInClip(), GetAmmo(),
+				shortWeaponName, GetAmmoInClip(), GetAmmo(),
 				botType, m_moneyAmount, m_isZombieBot ? "Zombie" : "Normal",
 				enemyName, pickName,
 
 				m_currentWaypointIndex, m_prevGoalIndex, GetCurrentTask()->data,
 				navIndex[0], navIndex[1],
-				g_clients[client].wpIndex, g_clients[client].wpIndex2,
+				clientWpIndex, clientWpIndex2,
 				m_moveSpeed, m_strafeSpeed,
 				m_checkTerrain, m_isStuck, enemyDistance, 
 				m_wantsToFire, (m_shootTime <= g_pGlobals->time), (m_buttonFlags & IN_ATTACK));
@@ -6076,7 +6079,8 @@ void Bot::ReactOnSound (void)
 	if (!FNullEnt(m_enemy))
 		return;
 
-	if (g_clients[ENTINDEX(m_iEntity)].timeSoundLasting <= g_pGlobals->time)
+	const int selfIndex = ENTINDEX(m_iEntity) - 1;
+	if (selfIndex < 0 || selfIndex >= 32 || g_clients[selfIndex].timeSoundLasting <= g_pGlobals->time)
 		return;
 
 	edict_t *player = null;

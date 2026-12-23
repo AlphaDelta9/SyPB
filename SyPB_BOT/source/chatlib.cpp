@@ -189,10 +189,16 @@ void Bot::PrepareChatMessage (char *text)
 
       if (pattern != null)
       {
-         int length = pattern - textStart;
+         int length = static_cast <int> (pattern - textStart);
 
          if (length > 0)
-            strncpy (m_tempStrings, textStart, length);
+         {
+            const int copyLen = (length < static_cast <int> (sizeof (m_tempStrings)) - 1) ? length : static_cast <int> (sizeof (m_tempStrings)) - 1;
+            strncpy (m_tempStrings, textStart, copyLen);
+            m_tempStrings[copyLen] = '\0';
+         }
+         else
+            m_tempStrings[0] = '\0';
 
          pattern++;
 
@@ -204,7 +210,7 @@ void Bot::PrepareChatMessage (char *text)
 
             for (int i = 0; i < g_maxClients; i++)
             {
-               if (!(g_clients[i].flags & CFLAG_USED) || g_clients[i].ent == m_iEntity)
+               if (!(g_clients[i].flags & CFLAG_USED) || FNullEnt (g_clients[i].ent) || g_clients[i].ent == m_iEntity)
                   continue;
 
                int frags = static_cast <int> (g_clients[i].ent->v.frags);

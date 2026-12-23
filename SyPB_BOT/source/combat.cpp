@@ -74,8 +74,11 @@ void Bot::ResetCheckEnemy()
 
 	for (i = 0; i < g_maxClients; i++)
 	{
+		if (m_checkEnemyNum >= checkEnemyNum)
+			break;
+
 		entity = INDEXENT(i + 1);
-		if (!IsAlive(entity) || entity == m_iEntity || GetTeam(entity) == m_team)
+		if (FNullEnt(entity) || !IsAlive(entity) || entity == m_iEntity || GetTeam(entity) == m_team)
 			continue;
 
 		m_allEnemy[m_checkEnemyNum] = entity;
@@ -113,10 +116,10 @@ void Bot::ResetCheckEnemy()
 			if (m_allEnemyDistance[i] > m_checkEnemyDistance[y])
 				continue;
 
-			if (m_allEnemyDistance[i] == m_checkEnemyDistance[y])
+			if (m_allEnemyDistance[i] == m_checkEnemyDistance[y] && !FNullEnt(m_checkEnemy[y]))
 			{
-				if ((pev->origin - GetEntityOrigin(m_allEnemy[i]).GetLength()) >
-					(pev->origin - GetEntityOrigin(m_checkEnemy[y]).GetLength()))
+				if ((pev->origin - GetEntityOrigin(m_allEnemy[i])).GetLength() >
+					(pev->origin - GetEntityOrigin(m_checkEnemy[y])).GetLength())
 					continue;
 			}
 
@@ -677,7 +680,8 @@ bool Bot::DoFirePause (float distance)
 	}
 
 	const float angle = (fabsf(pev->punchangle.y) + fabsf(pev->punchangle.x)) * Math::MATH_PI / 360.0f;
-	const int recoilAmount = g_skillTab[m_skill / 20].recoilAmount;
+	const int skillIndex = (m_skill < 0) ? 0 : (m_skill > 100 ? 5 : (m_skill / 20));
+	const int recoilAmount = g_skillTab[skillIndex].recoilAmount;
 
 	// check if we need to compensate recoil
 	if (tanf(angle) * (distance + (distance / 4)) > recoilAmount)

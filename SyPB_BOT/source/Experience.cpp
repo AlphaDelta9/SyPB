@@ -27,6 +27,7 @@
 //
 
 #include <core.h>
+#include <new>
 
 void BotExperience::SetDamage (int start, int goal, int newValue, int team)
 {
@@ -166,13 +167,17 @@ void BotExperience::Load (void)
 
    m_data = null;
 
-   if (g_numWaypoints < 1)
+   if (g_numWaypoints < 1 || g_numWaypoints > Const_MaxWaypoints)
       return;
 
-   m_data = new ExpData[g_numWaypoints * g_numWaypoints];
+   const size_t tableSize = static_cast <size_t> (g_numWaypoints) * static_cast <size_t> (g_numWaypoints);
+   m_data = new (std::nothrow) ExpData[tableSize];
 
    if (m_data == null)
-      TerminateOnMalloc ();
+   {
+      AddLogEntry (LOG_ERROR, "Failed to allocate experience table for %d waypoints", g_numWaypoints);
+      return;
+   }
 
    // initialize table by hand to correct values, and NOT zero it out
    for (int t = 0; t < TEAM_COUNT; t++)
@@ -189,7 +194,11 @@ void BotExperience::Load (void)
 
 void BotExperience::Unload (void)
 {
-
+   if (m_data != null)
+   {
+      delete [] m_data;
+      m_data = null;
+   }
 }
 
 void BotExperience::DrawText (int index, char storage[4096], int &length)
