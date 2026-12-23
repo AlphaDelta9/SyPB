@@ -27,6 +27,7 @@
 //
 
 #include <core.h>
+#include <new>
 
 ConVar sypb_quota ("sypb_quota", "9");
 ConVar sypb_forceteam ("sypb_forceteam", "any");
@@ -196,13 +197,21 @@ int BotControl::CreateBot(String name, int skill, int personality, int team, int
 
 	const int index = ENTINDEX(bot) - 1;
 
-	InternalAssert(index >= 0 && index <= 32); // check index
+	InternalAssert(index >= 0 && index < 32); // check index
+	if (index < 0 || index >= 32)
+		return -1;
+
 	InternalAssert(m_bots[index] == null); // check bot slot
+	if (m_bots[index] != null)
+		return index;
 
-	m_bots[index] = new Bot(bot, skill, personality, team, member);
+	m_bots[index] = new (std::nothrow) Bot(bot, skill, personality, team, member);
 
-	if (m_bots == null)
-		TerminateOnMalloc();
+	if (m_bots[index] == null)
+	{
+		AddLogEntry(LOG_ERROR, "Failed to allocate Bot instance for slot %d", index);
+		return -1;
+	}
 
 	ServerPrint("Connecting SyPB Bot - [%s] Skill [%d]", GetEntityName(bot), skill);
 

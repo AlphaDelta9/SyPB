@@ -2538,15 +2538,19 @@ bool Bot::ReactOnEnemy(void)
 	{
 		if (enemyIndex == m_zhCampPointIndex)
 			m_isEnemyReachable = true;
-		else if (enemyDistance <= 240.0f)
+		else if (enemyDistance <= 240.0f && enemyIndex >= 0 && enemyIndex < g_numWaypoints)
 		{
-			for (int j = 0; j < Const_MaxPathIndex; j++)
+			const Path *enemyPath = g_waypoint->GetPath(enemyIndex);
+			if (enemyPath != null)
 			{
-				if (g_waypoint->GetPath(enemyIndex)->index[j] == i &&
-					!(g_waypoint->GetPath(enemyIndex)->connectionFlags[j] & PATHFLAG_JUMP))
+				for (int j = 0; j < Const_MaxPathIndex; j++)
 				{
-					m_isEnemyReachable = true;
-					break;
+					if (enemyPath->index[j] == i &&
+						!(enemyPath->connectionFlags[j] & PATHFLAG_JUMP))
+					{
+						m_isEnemyReachable = true;
+						break;
+					}
 				}
 			}
 		}
@@ -2564,14 +2568,21 @@ bool Bot::ReactOnEnemy(void)
 			float checkPointDistance[2] = { -1.0f, -1.0f };
 			while (navid != null)
 			{
-				checkPointDistance[1] = checkPointDistance[0];
-				checkPointDistance[0] = (g_waypoint->GetPath(navid->index)->origin - GetEntityOrigin(m_enemy)).GetLength();
-				if (checkPointDistance[0] <= 260.0f ||
-					(checkPointDistance[0] <= 400.0f && checkPointDistance[1] != -1.0f &&
-						checkPointDistance[0] < (checkPointDistance[1] * 0.9)))
+				if (navid->index >= 0 && navid->index < g_numWaypoints)
 				{
-					m_isEnemyReachable = true;
-					break;
+					const Path *navPath = g_waypoint->GetPath(navid->index);
+					if (navPath != null)
+					{
+						checkPointDistance[1] = checkPointDistance[0];
+						checkPointDistance[0] = (navPath->origin - GetEntityOrigin(m_enemy)).GetLength();
+						if (checkPointDistance[0] <= 260.0f ||
+							(checkPointDistance[0] <= 400.0f && checkPointDistance[1] != -1.0f &&
+								checkPointDistance[0] < (checkPointDistance[1] * 0.9)))
+						{
+							m_isEnemyReachable = true;
+							break;
+						}
+					}
 				}
 
 				navid = navid->next;
