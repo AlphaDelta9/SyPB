@@ -47,13 +47,13 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-    <OutDir>..\Project_OutPut_Release\</OutDir>
-    <IntDir>..\Project_OutPut_Release\SyPB_API\inf\</IntDir>
+    <OutDir>..\Project SyPB\</OutDir>
+    <IntDir>..\Project SyPB\SyPB_API\inf\</IntDir>
     <TargetName>sypb_amxx</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <OutDir>..\Project_OutPut_Debug\</OutDir>
-    <IntDir>..\Project_OutPut_Debug\SyPB_API\inf\</IntDir>
+    <OutDir>..\Project SyPB\Debug\</OutDir>
+    <IntDir>..\Project SyPB\Debug\SyPB_API\inf\</IntDir>
     <LinkIncremental>false</LinkIncremental>
     <TargetName>sypb_amxx</TargetName>
   </PropertyGroup>

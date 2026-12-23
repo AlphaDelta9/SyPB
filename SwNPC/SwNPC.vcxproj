@@ -59,20 +59,20 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <OutDir>..\Project_OutPut_Debug\</OutDir>
-    <IntDir>..\Project_OutPut_Debug\SwNPC\inf\</IntDir>
+    <OutDir>..\Project SyPB\Debug\</OutDir>
+    <IntDir>..\Project SyPB\Debug\SwNPC\inf\</IntDir>
     <LinkIncremental>false</LinkIncremental>
     <TargetName>SwNPC_amxx</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug_XP|Win32'">
-    <OutDir>..\Project_OutPut_XP_Debug\</OutDir>
-    <IntDir>..\Project_OutPut_XP_Debug\SwNPC\inf\</IntDir>
+    <OutDir>..\Project SyPB\Debug_XP\</OutDir>
+    <IntDir>..\Project SyPB\Debug_XP\SwNPC\inf\</IntDir>
     <LinkIncremental>false</LinkIncremental>
     <TargetName>SwNPC_amxx</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-    <OutDir>..\Project_OutPut_Release\</OutDir>
-    <IntDir>..\Project_OutPut_Release\SwNPC\inf\</IntDir>
+    <OutDir>..\Project SyPB\</OutDir>
+    <IntDir>..\Project SyPB\SwNPC\inf\</IntDir>
     <TargetName>SwNPC_amxx</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
