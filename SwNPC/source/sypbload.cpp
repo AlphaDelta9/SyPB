@@ -171,7 +171,7 @@ int LogToFile(const char* szLogText, ...)
 	char szText[1024];
 
 	va_start(vArgptr, szLogText);
-	vsprintf(szText, szLogText, vArgptr);
+	vsnprintf(szText, sizeof(szText), szLogText, vArgptr);
 	va_end(vArgptr);
 
 	if (SwNPCAPI_SwNPCLogFile)

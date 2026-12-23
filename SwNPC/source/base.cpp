@@ -114,11 +114,11 @@ const char *GetEntityName(edict_t *entity)
 {
 	static char entityName[256];
 	if (FNullEnt(entity))
-		strcpy(entityName, "NULL");
+		snprintf(entityName, sizeof(entityName), "NULL");
 	else if (IsValidPlayer(entity))
-		strcpy(entityName, (char *)STRING(entity->v.netname));
+		snprintf(entityName, sizeof(entityName), "%s", (const char *)STRING(entity->v.netname));
 	else
-		strcpy(entityName, (char *)STRING(entity->v.classname));
+		snprintf(entityName, sizeof(entityName), "%s", (const char *)STRING(entity->v.classname));
 
 	return &entityName[0];
 }

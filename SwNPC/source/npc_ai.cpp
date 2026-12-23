@@ -1672,60 +1672,60 @@ void NPC::DebugModeMsg(void)
 	if (IsValidPlayer(INDEXENT(g_hostEntity->v.iuser2)))
 		return;
 
-	char gamemodName[80];
+	char gamemodName[80] = "UNKNOWN MODE";
 	switch (g_gameMode)
 	{
 	case MODE_BASE:
-		sprintf(gamemodName, "Normal");
+		snprintf(gamemodName, sizeof(gamemodName), "Normal");
 		break;
 
 	case MODE_DM:
-		printf(gamemodName, "DeathMatch");
+		snprintf(gamemodName, sizeof(gamemodName), "DeathMatch");
 		break;
 
 	case MODE_ZP:
-		sprintf(gamemodName, "Zombie");
+		snprintf(gamemodName, sizeof(gamemodName), "Zombie");
 		break;
 
 	case MODE_NOTEAM:
-		sprintf(gamemodName, "No Team");
+		snprintf(gamemodName, sizeof(gamemodName), "No Team");
 		break;
 
 	case MODE_ZH:
-		sprintf(gamemodName, "Zombie Hell");
+		snprintf(gamemodName, sizeof(gamemodName), "Zombie Hell");
 		break;
 
 	default:
-		sprintf(gamemodName, "UNKNOWN MODE");
+		snprintf(gamemodName, sizeof(gamemodName), "UNKNOWN MODE");
 	}
 
-	char taskName[80];
+	char taskName[80] = "TASK_NORMAL";
 	if (m_task & TASK_ENEMY)
-		sprintf(taskName, "TASK_ENEMY");
+		snprintf(taskName, sizeof(taskName), "TASK_ENEMY");
 	else if (m_task & TASK_MOVETOTARGET)
-		sprintf(taskName, "TASK_MOVETOTARGET");
+		snprintf(taskName, sizeof(taskName), "TASK_MOVETOTARGET");
 	else
-		sprintf(taskName, "TASK_NORMAL");
+		snprintf(taskName, sizeof(taskName), "TASK_NORMAL");
 
-	char enemyName[80];
+	char enemyName[80] = "";
 
 	// SyPB Pro P.42 - small improve
 	if (!FNullEnt(m_enemy))
-		sprintf(enemyName, "[E]: %s", GetEntityName(m_enemy));
+		snprintf(enemyName, sizeof(enemyName), "[E]: %s", GetEntityName(m_enemy));
 	else if (!FNullEnt(m_moveTargetEntity))
-		sprintf(enemyName, "[MT]: %s", GetEntityName(m_moveTargetEntity));
+		snprintf(enemyName, sizeof(enemyName), "[MT]: %s", GetEntityName(m_moveTargetEntity));
 	else
-		sprintf(enemyName, ": %s", GetEntityName(null));
+		snprintf(enemyName, sizeof(enemyName), ": %s", GetEntityName(null));
 
 
 	// P.45 - Debugs Mode improve
-	char npcTeam[33];
+	char npcTeam[33] = "";
 	if (m_npcTeam == 0)
-		sprintf(npcTeam, "TR");
+		snprintf(npcTeam, sizeof(npcTeam), "TR");
 	else if (m_npcTeam == 1)
-		sprintf(npcTeam, "CT");
+		snprintf(npcTeam, sizeof(npcTeam), "CT");
 	else
-		sprintf(npcTeam, "Team-%d", m_npcTeam);
+		snprintf(npcTeam, sizeof(npcTeam), "Team-%d", m_npcTeam);
 
 	int navIndex[2] = { -1, -1 };
 	PathNode *navid = &m_navNode[0];
@@ -1743,7 +1743,7 @@ void NPC::DebugModeMsg(void)
 	}
 
 	char outputBuffer[1024];
-	sprintf(outputBuffer, "\n\n\n\n\n\n\n Game Mode: %s NPC Count: %d/%d"
+	snprintf(outputBuffer, sizeof(outputBuffer), "\n\n\n\n\n\n\n Game Mode: %s NPC Count: %d/%d"
 		"\n [%s] ID: %d \n Health: %.0f/%.0f Team: %s\n"
 		"Attack_ Damage: %.0f Count: %d Discount: %.0f Time: %.0f\n"
 		"Task: %s \nEnemy%s\n\n"

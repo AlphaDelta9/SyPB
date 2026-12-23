@@ -641,10 +641,10 @@ int LogToFile(const char *szLogText, ...)
 	const uint16 bV16[4] = { (uint16)buildVersion[0], (uint16)buildVersion[1], (uint16)buildVersion[2], (uint16)buildVersion[3] };
 
 	char buildVersionName[64];
-	sprintf(buildVersionName, "sypb_amxx_%u_%u_%u_%u.txt", bV16[0], bV16[1], bV16[2], bV16[3]);
+	snprintf(buildVersionName, sizeof(buildVersionName), "sypb_amxx_%u_%u_%u_%u.txt", bV16[0], bV16[1], bV16[2], bV16[3]);
 
 	char fileHere[512];
-	sprintf(fileHere, "%s", buildVersionName);
+	snprintf(fileHere, sizeof(fileHere), "%s", buildVersionName);
 
 	FILE *fp;
 
@@ -655,7 +655,7 @@ int LogToFile(const char *szLogText, ...)
 		char szText[1024];
 
 		va_start(vArgptr, szLogText);
-		vsprintf(szText, szLogText, vArgptr);
+		vsnprintf(szText, sizeof(szText), szLogText, vArgptr);
 		va_end(vArgptr);
 
 		fprintf(fp, " %s\n", szText);
