@@ -41,6 +41,7 @@
 
 #include <stdio.h>
 #include <memory.h>
+#include <deque>
 
 #include <engine.h>
 
@@ -575,7 +576,8 @@ class Bot
 
 private:
    unsigned int m_states; // sensing bitstates
-   Task *m_tasks; // pointer to active tasks/schedules
+   std::deque <Task> m_tasks; // active tasks/schedules stack (replaces raw linked list)
+   int m_activeTaskIndex = -1; // index of highest-priority active task in m_tasks
 
    edict_t* m_iEntity;
    int m_team;

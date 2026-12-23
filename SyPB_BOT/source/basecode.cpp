@@ -1950,8 +1950,8 @@ void Bot::SetConditions (void)
 
    Task *final = SubsumeDesire (&g_taskFilters[TASK_BLINDED], taskOffensive); // reason about fleeing instead
 
-   if (m_tasks != null)
-      final = MaxDesire (final, m_tasks);
+   if (!m_tasks.empty ())
+      final = MaxDesire (final, GetCurrentTask ());
 
    PushTask (final);
 }
@@ -1959,100 +1959,73 @@ void Bot::SetConditions (void)
 void Bot::ResetTasks (void)
 {
    // this function resets bot tasks stack, by removing all entries from the stack.
-
-   if (m_tasks == null)
-      return; // reliability check
-
-   Task *next = m_tasks->next;
-   Task *prev = m_tasks;
-
-   while (m_tasks != null)
-   {
-      prev = m_tasks->prev;
-
-      delete m_tasks;
-      m_tasks = prev;
-   }
-   m_tasks = next;
-
-   while (m_tasks != null)
-   {
-      next = m_tasks->next;
-
-      delete m_tasks;
-      m_tasks = next;
-   }
-   m_tasks = null;
+   m_tasks.clear ();
+   m_activeTaskIndex = -1;
 }
 
 void Bot::CheckTasksPriorities (void)
 {
    // this function checks the tasks priorities.
 
-   if (m_tasks == null)
+   if (m_tasks.empty ())
    {
       GetCurrentTask ();
       return;
    }
 
-   const Task *oldTask = m_tasks;
-   Task *prev = null;
-   Task *next = null;
+   const int oldIndex = m_activeTaskIndex;
+   const BotTask oldTaskID = (oldIndex >= 0 && oldIndex < static_cast <int> (m_tasks.size ())) ? m_tasks[oldIndex].taskID : TASK_NORMAL;
 
-   while (m_tasks->prev != null)
+   int maxIndex = 0;
+   float maxDesire = m_tasks[0].desire;
+
+   for (int i = 1; i < static_cast <int> (m_tasks.size ()); i++)
    {
-      prev = m_tasks->prev;
-      m_tasks = prev;
-   }
-
-   Task *firstTask = m_tasks;
-   Task *maxDesiredTask = m_tasks;
-
-   float maxDesire = m_tasks->desire;
-
-   // search for the most desired task
-   while (m_tasks->next != null)
-   {
-      next = m_tasks->next;
-      m_tasks = next;
-
-      if (m_tasks->desire >= maxDesire)
+      if (m_tasks[i].desire >= maxDesire)
       {
-         maxDesiredTask = m_tasks;
-         maxDesire = m_tasks->desire;
+         maxIndex = i;
+         maxDesire = m_tasks[i].desire;
       }
    }
-   m_tasks = maxDesiredTask; // now we found the most desired pushed task...
 
-   // something was changed with priorities, check if some task doesn't need to be deleted...
-   if (oldTask != maxDesiredTask)
+   // if priority changed, prune non-continuable tasks except the winning one
+   if (oldIndex != maxIndex || m_tasks[maxIndex].taskID != oldTaskID)
    {
-      m_tasks = firstTask;
+      Task winner = m_tasks[maxIndex];
+      std::deque <Task> kept;
+      int newMaxIndex = -1;
 
-      while (m_tasks != null)
+      for (int i = 0; i < static_cast <int> (m_tasks.size ()); i++)
       {
-         next = m_tasks->next;
-
-         // some task has to be deleted if cannot be continued...
-         if (m_tasks != maxDesiredTask && !m_tasks->canContinue)
+         if (i == maxIndex)
          {
-            if (m_tasks->prev != null)
-               m_tasks->prev->next = m_tasks->next;
-
-            if (m_tasks->next != null)
-               m_tasks->next->prev = m_tasks->prev;
-
-            delete m_tasks;
+            newMaxIndex = static_cast <int> (kept.size ());
+            kept.push_back (m_tasks[i]);
          }
-         m_tasks = next;
+         else if (m_tasks[i].canContinue)
+         {
+            kept.push_back (m_tasks[i]);
+         }
+      }
+
+      m_tasks.swap (kept);
+      m_activeTaskIndex = (newMaxIndex >= 0) ? newMaxIndex : 0;
+      if (m_tasks.empty ())
+      {
+         Task normal = {null, null, TASK_NORMAL, TASKPRI_NORMAL, -1, 0.0f, true};
+         m_tasks.push_back (normal);
+         m_activeTaskIndex = 0;
       }
    }
-   m_tasks = maxDesiredTask;
+   else
+   {
+      m_activeTaskIndex = maxIndex;
+   }
 
    if (sypb_debuggoal.GetInt () != -1)
       m_chosenGoalIndex = sypb_debuggoal.GetInt ();
    else
-      m_chosenGoalIndex = m_tasks->data;
+      m_chosenGoalIndex = m_tasks[m_activeTaskIndex].data;
 }
 
 void Bot::PushTask (BotTask taskID, float desire, int data, float time, bool canContinue)
@@ -2066,155 +2039,68 @@ void Bot::PushTask (Task *task)
 {
    // this function adds task pointer on the bot task stack.
 
-   bool newTaskDifferent = false;
-   bool foundTaskExisting = false;
    bool checkPriorities = false;
+   Task *oldTask = GetCurrentTask (); // ensures m_tasks is non-empty and m_activeTaskIndex is valid
+   const BotTask oldTaskID = oldTask->taskID;
+   const int oldActiveIndex = m_activeTaskIndex;
 
-   Task *oldTask = GetCurrentTask (); // remember our current task
-
-   // at the beginning need to clean up all null tasks...
-   if (m_tasks == null)
-   {
-      m_lastCollTime = g_pGlobals->time + 0.5f;
-
-      Task *newTask = new Task;
-
-      newTask->taskID = TASK_NORMAL;
-      newTask->desire = TASKPRI_NORMAL;
-      newTask->canContinue = true;
-      newTask->time = 0.0f;
-      newTask->data = -1;
-      newTask->next = newTask->prev = null;
-
-      m_tasks = newTask;
-      DeleteSearchNodes ();
-
-      if (task == null)
-         return;
-
-      if (task->taskID == TASK_NORMAL)
-      {
-         m_tasks->desire = TASKPRI_NORMAL;
-         m_tasks->data = task->data;
-         m_tasks->time = task->time;
-         
-         return;
-      }
-   }
-   
    if (task == null)
       return;
 
-   // it shouldn't happen this condition now as false...
-   if (m_tasks != null)
+   if (m_tasks[m_activeTaskIndex].taskID == task->taskID)
    {
-      if (m_tasks->taskID == task->taskID)
+      if (m_tasks[m_activeTaskIndex].data != task->data)
       {
-         if (m_tasks->data != task->data)
-         {
-            m_lastCollTime = g_pGlobals->time + 0.5f;
+         m_lastCollTime = g_pGlobals->time + 0.5f;
+         DeleteSearchNodes ();
+         m_tasks[m_activeTaskIndex].data = task->data;
+      }
 
-            DeleteSearchNodes ();
-            m_tasks->data = task->data;
-         }
-
-         if (m_tasks->desire != task->desire)
-         {
-            m_tasks->desire = task->desire;
-            checkPriorities = true;
-         }
-         else if (m_tasks->data == task->data)
-            return;
+      if (m_tasks[m_activeTaskIndex].desire != task->desire)
+      {
+         m_tasks[m_activeTaskIndex].desire = task->desire;
+         checkPriorities = true;
       }
       else
+         return;
+   }
+   else
+   {
+      if (task->taskID == TASK_CAMP)
+         SelectBestWeapon ();
+
+      bool foundExisting = false;
+      for (int i = 0; i < static_cast <int> (m_tasks.size ()); i++)
       {
-		  if (task->taskID == TASK_CAMP)
-			  SelectBestWeapon();
+         if (m_tasks[i].taskID == task->taskID)
+         {
+            foundExisting = true;
+            if (m_tasks[i].desire != task->desire)
+               checkPriorities = true;
 
-		  // find the first task on the stack and don't allow push the new one like the same already existing one
-		  while (m_tasks->prev != null)
-		  {
-			  m_tasks = m_tasks->prev;
+            m_tasks[i].desire = task->desire;
+            m_tasks[i].data = task->data;
+            m_tasks[i].time = task->time;
+            m_tasks[i].canContinue = task->canContinue;
+            break;
+         }
+      }
 
-			  if (m_tasks->taskID == task->taskID)
-			  {
-				  foundTaskExisting = true;
-
-				  if (m_tasks->desire != task->desire)
-					  checkPriorities = true;
-
-				  m_tasks->desire = task->desire;
-				  m_tasks->data = task->data;
-				  m_tasks->time = task->time;
-				  m_tasks->canContinue = task->canContinue;
-				  m_tasks = oldTask;
-
-				  break; // now we may need to check the current max desire or next tasks...
-			  }
-		  }
-
-		  // now go back to the previous stack position and try to find the same task as one of "the next" ones (already pushed before and not finished yet)
-		  if (!foundTaskExisting && !checkPriorities)
-		  {
-			  m_tasks = oldTask;
-
-			  while (m_tasks->next != null)
-			  {
-				  m_tasks = m_tasks->next;
-
-				  if (m_tasks->taskID == task->taskID)
-				  {
-					  foundTaskExisting = true;
-
-					  if (m_tasks->desire != task->desire)
-						  checkPriorities = true;
-
-					  m_tasks->desire = task->desire;
-					  m_tasks->data = task->data;
-					  m_tasks->time = task->time;
-					  m_tasks->canContinue = task->canContinue;
-					  m_tasks = oldTask;
-
-					  break; // now we may need to check the current max desire...
-				  }
-			  }
-		  }
-
-		  if (!foundTaskExisting)
-			  newTaskDifferent = true; // we have some new task pushed on the stack...
+      if (!foundExisting)
+      {
+         Task newTask = {null, null, task->taskID, task->desire, task->data, task->time, task->canContinue};
+         m_tasks.push_back (newTask);
+         checkPriorities = true;
       }
    }
-   m_tasks = oldTask;
 
-   if (newTaskDifferent)
-   {
-      Task *newTask = new Task;
-
-      newTask->taskID = task->taskID;
-      newTask->desire = task->desire;
-      newTask->canContinue = task->canContinue;
-      newTask->time = task->time;
-      newTask->data = task->data;
-      newTask->next = null;
-
-      while (m_tasks->next != null)
-         m_tasks = m_tasks->next;
-
-      newTask->prev = m_tasks;
-      m_tasks->next = newTask;
-
-      checkPriorities = true;
-   }
-   m_tasks = oldTask;
-
-   // needs check the priorities and setup the task with the max desire...
    if (!checkPriorities)
       return;
- 
+
    CheckTasksPriorities ();
 
    // the max desired task has been changed...
-   if (m_tasks != oldTask)
+   if (m_activeTaskIndex != oldActiveIndex || m_tasks[m_activeTaskIndex].taskID != oldTaskID)
    {
       DeleteSearchNodes ();
       m_lastCollTime = g_pGlobals->time + 0.5f;
@@ -2223,106 +2109,75 @@ void Bot::PushTask (Task *task)
 
 Task *Bot::GetCurrentTask (void)
 {
-   if (m_tasks != null)
-      return m_tasks;
+   if (!m_tasks.empty ())
+   {
+      if (m_activeTaskIndex < 0 || m_activeTaskIndex >= static_cast <int> (m_tasks.size ()))
+         m_activeTaskIndex = 0;
 
-   Task *newTask = new Task;
+      return &m_tasks[m_activeTaskIndex];
+   }
 
-   newTask->taskID = TASK_NORMAL;
-   newTask->desire = TASKPRI_NORMAL;
-   newTask->data = -1;
-   newTask->time = 0.0f;
-   newTask->canContinue = true;
-   newTask->next = newTask->prev = null;
-
-   m_tasks = newTask;
+   Task normalTask = {null, null, TASK_NORMAL, TASKPRI_NORMAL, -1, 0.0f, true};
+   m_tasks.push_back (normalTask);
+   m_activeTaskIndex = 0;
    m_lastCollTime = g_pGlobals->time + 0.5f;
 
    DeleteSearchNodes ();
-   return m_tasks;
+   return &m_tasks[0];
 }
 
 void Bot::RemoveCertainTask (BotTask taskID)
 {
-	// this function removes one task from the bot task stack.
+   // this function removes one task from the bot task stack.
 
-	if (m_tasks == null || (m_tasks != null && m_tasks->taskID == TASK_NORMAL))
-		return; // since normal task can be only once on the stack, don't remove it...
+   if (m_tasks.empty () || taskID == TASK_NORMAL)
+      return; // since normal task can be only once on the stack, don't remove it...
 
-	Task* task = m_tasks;
-	while (task->prev != null)
-		task = task->prev;
+   std::deque <Task> remaining;
+   for (size_t i = 0; i < m_tasks.size (); i++)
+   {
+      if (m_tasks[i].taskID != taskID)
+         remaining.push_back (m_tasks[i]);
+   }
 
-	Task* next = null;
-	Task* prev = null;
+   if (remaining.size () == m_tasks.size ())
+      return;
 
-	while (task != null)
-	{
-		next = task->next;
-		prev = task->prev;
+   m_tasks.swap (remaining);
+   m_activeTaskIndex = -1;
 
-		if (task->taskID == taskID)
-		{
-			if (prev != null)
-				prev->next = next;
-
-			if (next != null)
-				next->prev = prev;
-
-			delete task;
-		}
-
-		task = next;
-	}
-
-	m_tasks = prev;
+   if (m_tasks.empty ())
+      GetCurrentTask ();
+   else
+      CheckTasksPriorities ();
 }
 
 void Bot::TaskComplete (void)
 {
    // this function called whenever a task is completed.
 
-   if (m_tasks == null)
+   if (m_tasks.empty ())
    {
       DeleteSearchNodes (); // delete all path finding nodes
       return;
    }
 
-   if (m_tasks->taskID == TASK_NORMAL)
+   if (m_activeTaskIndex < 0 || m_activeTaskIndex >= static_cast <int> (m_tasks.size ()))
+      m_activeTaskIndex = 0;
+
+   if (m_tasks[m_activeTaskIndex].taskID == TASK_NORMAL)
    {
       DeleteSearchNodes (); // delete all path finding nodes
-      
-      m_tasks->data = -1;
+
+      m_tasks[m_activeTaskIndex].data = -1;
       m_chosenGoalIndex = -1;
-
       return;
    }
 
-   Task *next = m_tasks->next;
-   Task *prev = m_tasks->prev;
+   m_tasks.erase (m_tasks.begin () + m_activeTaskIndex);
+   m_activeTaskIndex = -1;
 
-   if (next != null)
-      next->prev = prev;
-   
-   if (prev != null)
-      prev->next = next;
-
-   delete m_tasks;
-   m_tasks = null;
-
-   if (prev != null && next != null)
-   {
-      if (prev->desire >= next->desire)
-         m_tasks = prev;
-      else
-         m_tasks = next;
-   }
-   else if (prev != null)
-      m_tasks = prev;
-   else if (next != null)
-      m_tasks = next;
-
-   if (m_tasks == null)
+   if (m_tasks.empty ())
       GetCurrentTask ();
 
    CheckTasksPriorities ();
