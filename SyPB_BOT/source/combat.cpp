@@ -818,8 +818,17 @@ void Bot::FireWeapon(void)
 				selectIndex++;
 			}
 
+			const bool emergencyZombieSwitch = (IsZombieMode() && !m_isZombieBot && secondaryId != -1 &&
+				!FNullEnt(enemy) && IsZombieEntity(enemy) && distance <= 280.0f &&
+				m_ammoInClip[selectTab[secondaryId].id] > 0);
+
 			if (primaryId == -1 && secondaryId == -1)
 				selectIndex = -1;
+			else if (emergencyZombieSwitch)
+			{
+				SelectWeaponByName(g_weaponDefs[selectTab[secondaryId].id].className);
+				return;
+			}
 			else if (primaryId == -1)
 				selectIndex = secondaryId;
 			else if (secondaryId == -1 || m_currentWeapon == selectTab[primaryId].id)
@@ -1642,6 +1651,28 @@ void Bot::CombatFight(void)
 				else if (m_combatStrafeDir != 0 && !CheckWallOnRight())
 					m_strafeSpeed = GetWalkSpeed();
 			}
+		}
+	}
+	else if (IsZombieMode() && m_isZombieBot && !FNullEnt(m_enemy))
+	{
+		// CSN:S-style zombie evasion: zigzag strafe while rushing under fire or knockback
+		const float targetDist = (pev->origin - GetEntityOrigin(m_enemy)).GetLength2D();
+		if (targetDist > 90.0f && targetDist <= 650.0f &&
+			(pev->dmg_take > 0.0f || pev->velocity.GetLength2D() < m_iMaxSpeed * 0.75f))
+		{
+			m_moveSpeed = m_iMaxSpeed;
+			if (m_strafeSetTime < g_pGlobals->time)
+			{
+				m_combatStrafeDir ^= 1;
+				m_strafeSetTime = g_pGlobals->time + GetRandomFloat(0.35f, 0.65f);
+			}
+
+			if (m_combatStrafeDir == 0 && !CheckWallOnLeft())
+				m_strafeSpeed = -m_iMaxSpeed;
+			else if (m_combatStrafeDir != 0 && !CheckWallOnRight())
+				m_strafeSpeed = m_iMaxSpeed;
+			else
+				m_combatStrafeDir ^= 1;
 		}
 	}
 
