@@ -148,6 +148,10 @@ void Bot::ResetCheckEnemy()
 			// In zombie mode, humans prioritize rushing close-range zombies
 			if (isHumanInZombieMode && IsZombieEntity(candidate) && rawDist <= 320.0f)
 				score *= 0.55f;
+
+			// In Zombie Giant / Scenario mode, prioritize high-HP boss entities
+			if (isHumanInZombieMode && sypb_zm_boss_mode.GetBool() && candidate->v.max_health >= 2000.0f)
+				score *= 0.65f;
 		}
 
 		threatScore[i] = score;
@@ -1638,8 +1642,9 @@ void Bot::CombatFight(void)
 	else if (IsZombieMode() && !m_isZombieBot && !sypb_zm_escape.GetBool() && !FNullEnt(m_enemy) && IsZombieEntity(m_enemy))
 	{
 		// CSN:S-style active kiting: backpedal at full speed when a zombie closes in
+		const float kiteDist = (sypb_zm_boss_mode.GetBool() && m_enemy->v.max_health >= 2000.0f) ? 520.0f : 340.0f;
 		const float zombieDist = (pev->origin - GetEntityOrigin(m_enemy)).GetLength2D();
-		if (zombieDist <= 340.0f)
+		if (zombieDist <= kiteDist)
 		{
 			m_moveSpeed = -m_iMaxSpeed;
 			m_duckTime = g_pGlobals->time - (m_frameInterval * 4.0f);

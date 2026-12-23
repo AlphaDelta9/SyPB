@@ -1419,6 +1419,7 @@ inline bool IsNullString (const char *input)
 // very global convars
 extern ConVar sypb_knifemode;
 extern ConVar sypb_zm_escape;
+extern ConVar sypb_zm_boss_mode;
 
 #include <globals.h>
 #include <../../version.h>

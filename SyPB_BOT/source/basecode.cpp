@@ -33,6 +33,7 @@ ConVar sypb_debuggoal("sypb_debuggoal", "-1");
 ConVar sypb_followuser ("sypb_followuser", "3");
 ConVar sypb_knifemode ("sypb_knifemode", "0");
 ConVar sypb_zm_escape ("sypb_zm_escape", "0");
+ConVar sypb_zm_boss_mode ("sypb_zm_boss_mode", "0");
 ConVar sypb_spraypaints ("sypb_spraypaints", "1");
 ConVar sypb_restrictweapons ("sypb_restrictweapons", "ump45;p90;elite;tmp;mac10;m3;xm1014");
 
