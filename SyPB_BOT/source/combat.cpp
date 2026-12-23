@@ -149,8 +149,8 @@ void Bot::ResetCheckEnemy()
 			if (isHumanInZombieMode && IsZombieEntity(candidate) && rawDist <= 320.0f)
 				score *= 0.55f;
 
-			// In Zombie Giant / Scenario mode, prioritize high-HP boss entities
-			if (isHumanInZombieMode && sypb_zm_boss_mode.GetBool() && candidate->v.max_health >= 2000.0f)
+			// In Zombie Giant / Zombie Scenario / Human Scenario mode, prioritize high-HP boss entities
+			if (!m_isZombieBot && sypb_zm_boss_mode.GetBool() && candidate->v.max_health >= 2000.0f)
 				score *= 0.65f;
 		}
 
