@@ -35,6 +35,7 @@ ConVar sypb_knifemode ("sypb_knifemode", "0");
 ConVar sypb_zm_escape ("sypb_zm_escape", "0");
 ConVar sypb_zm_boss_mode ("sypb_zm_boss_mode", "0");
 ConVar sypb_dm_nobuy ("sypb_dm_nobuy", "0");
+ConVar sypb_br_flipc4 ("sypb_br_flipc4", "0");
 ConVar sypb_spraypaints ("sypb_spraypaints", "1");
 ConVar sypb_restrictweapons ("sypb_restrictweapons", "ump45;p90;elite;tmp;mac10;m3;xm1014");
 
@@ -3554,7 +3555,7 @@ void Bot::RunTask (void)
 						 else
 							 PushTask(TASK_PLANTBOMB, TASKPRI_PLANTBOMB, -1, 0.0, false);
 					 }
-					 else if (m_team == TEAM_COUNTER && m_timeCamping + 10.0f < g_pGlobals->time)
+					 else if (m_team == (sypb_br_flipc4.GetBool() ? TEAM_TERRORIST : TEAM_COUNTER) && m_timeCamping + 10.0f < g_pGlobals->time)
 					 {
 						 if (!g_bombPlanted && GetNearbyFriendsNearPosition(pev->origin, 250) < 4 && GetRandomInt(0, 100) < 60)
 						 {
@@ -4761,7 +4762,7 @@ void Bot::RunTask (void)
       case PICKTYPE_PLANTEDC4:
          m_aimFlags |= AIM_ENTITY;
 
-         if (m_team == TEAM_COUNTER && itemDistance < 80)
+         if (m_team == (sypb_br_flipc4.GetBool() ? TEAM_TERRORIST : TEAM_COUNTER) && itemDistance < 80)
          {
             // notify team of defusing
             if (GetNearbyFriendsNearPosition (pev->origin, 600) < 1 && GetNearbyFriendsNearPosition (pev->origin, 9999) >= 1)

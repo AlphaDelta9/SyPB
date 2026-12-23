@@ -1421,6 +1421,7 @@ extern ConVar sypb_knifemode;
 extern ConVar sypb_zm_escape;
 extern ConVar sypb_zm_boss_mode;
 extern ConVar sypb_dm_nobuy;
+extern ConVar sypb_br_flipc4;
 
 #include <globals.h>
 #include <../../version.h>
