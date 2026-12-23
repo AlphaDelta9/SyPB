@@ -27,6 +27,7 @@
 //
 
 #include <core.h>
+#include <new>
 
 void Waypoint::Initialize (void)
 {
@@ -502,10 +503,13 @@ void Waypoint::Add (int flags, Vector waypointOrigin)
 
       index = g_numWaypoints;
 
-      m_paths[index] = new Path;
+      m_paths[index] = new (std::nothrow) Path;
 
       if (m_paths[index] == null)
-         TerminateOnMalloc ();
+      {
+         AddLogEntry (LOG_ERROR, "Failed to allocate Path for waypoint %d", index);
+         return;
+      }
 
       path = m_paths[index];
 
@@ -1205,7 +1209,7 @@ void Waypoint::tryDownloadWaypoint(void)
 	if (URLOpenBlockingStream(null, downloadURL, &stream, 0, null) != S_OK)
 	{
 		ServerPrint("Don't Find Waypoint.");
-		sprintf(m_infoBuffer, "GitHub: Don't Find %s.pwf ", GetMapName());
+		snprintf(m_infoBuffer, sizeof(m_infoBuffer), "GitHub: Don't Find %s.pwf ", GetMapName());
 		AddLogEntry(LOG_WARNING, m_infoBuffer);
 		return;
 	}
@@ -1215,11 +1219,14 @@ void Waypoint::tryDownloadWaypoint(void)
 	DWORD readBytes = 0;
 	
 	stream->Read(&header, sizeof(header), &readBytes);
+	header.header[sizeof(header.header) - 1] = '\0';
+	header.mapName[sizeof(header.mapName) - 1] = '\0';
+	header.author[sizeof(header.author) - 1] = '\0';
 	if (strncmp(header.header, FH_WAYPOINT, strlen(FH_WAYPOINT)) != 0 ||
 		header.fileVersion != FV_WAYPOINT || stricmp(header.mapName, GetMapName()))
 	{
 		ServerPrint("On GitHub Waypoint is Error");
-		sprintf(m_infoBuffer, "GitHub: %s.pwf has the problem | header: %s | wpVersion: %i", GetMapName(), header.header, static_cast <int> (header.fileVersion));
+		snprintf(m_infoBuffer, sizeof(m_infoBuffer), "GitHub: %s.pwf has the problem | header: %s | wpVersion: %i", GetMapName(), header.header, static_cast <int> (header.fileVersion));
 		AddLogEntry(LOG_WARNING, m_infoBuffer);
 		stream->Release();
 		return;
@@ -1243,7 +1250,7 @@ void Waypoint::tryDownloadWaypoint(void)
 	Load();
 	ServerPrint("Finish. And Load The Waypoint File Now.");
 
-	sprintf(m_infoBuffer, "Download %s.pwf on GitHub", GetMapName());
+	snprintf(m_infoBuffer, sizeof(m_infoBuffer), "Download %s.pwf on GitHub", GetMapName());
 	AddLogEntry(LOG_DEFAULT, m_infoBuffer);
 }
 #endif
@@ -1254,19 +1261,22 @@ bool Waypoint::Load(void)
 
 	if (!fp.IsValid())
 	{
-		sprintf(m_infoBuffer, "%s.pwf does not exist", GetMapName());
+		snprintf(m_infoBuffer, sizeof(m_infoBuffer), "%s.pwf does not exist", GetMapName());
 		AddLogEntry(LOG_ERROR, m_infoBuffer);
 
 		return false;
 	}
 
 	fp.Read(&header, sizeof(header));
+	header.header[sizeof(header.header) - 1] = '\0';
+	header.mapName[sizeof(header.mapName) - 1] = '\0';
+	header.author[sizeof(header.author) - 1] = '\0';
 
 	if (strncmp(header.header, FH_WAYPOINT, strlen(FH_WAYPOINT)) == 0)
 	{
 		if (header.fileVersion != FV_WAYPOINT)
 		{
-			sprintf(m_infoBuffer, "%s.pwf - incorrect waypoint file version (expected '%i' found '%i')", GetMapName(), FV_WAYPOINT, static_cast <int> (header.fileVersion));
+			snprintf(m_infoBuffer, sizeof(m_infoBuffer), "%s.pwf - incorrect waypoint file version (expected '%i' found '%i')", GetMapName(), FV_WAYPOINT, static_cast <int> (header.fileVersion));
 			AddLogEntry(LOG_ERROR, m_infoBuffer);
 
 			fp.Close();
@@ -1274,7 +1284,15 @@ bool Waypoint::Load(void)
 		}
 		if (stricmp(header.mapName, GetMapName()))
 		{
-			sprintf(m_infoBuffer, "%s.pwf - hacked waypoint file, fileName doesn't match waypoint header information (mapname: '%s', header: '%s')", GetMapName(), GetMapName(), header.mapName);
+			snprintf(m_infoBuffer, sizeof(m_infoBuffer), "%s.pwf - hacked waypoint file, fileName doesn't match waypoint header information (mapname: '%s', header: '%s')", GetMapName(), GetMapName(), header.mapName);
+			AddLogEntry(LOG_ERROR, m_infoBuffer);
+
+			fp.Close();
+			return false;
+		}
+		if (header.pointNumber < 0 || header.pointNumber > Const_MaxWaypoints)
+		{
+			snprintf(m_infoBuffer, sizeof(m_infoBuffer), "%s.pwf - invalid waypoint count (%d)", GetMapName(), header.pointNumber);
 			AddLogEntry(LOG_ERROR, m_infoBuffer);
 
 			fp.Close();
@@ -1286,10 +1304,16 @@ bool Waypoint::Load(void)
 
 		for (int i = 0; i < g_numWaypoints; i++)
 		{
-			m_paths[i] = new Path;
+			m_paths[i] = new (std::nothrow) Path;
 
 			if (m_paths[i] == null)
-				TerminateOnMalloc();
+			{
+				AddLogEntry(LOG_ERROR, "Failed to allocate Path for waypoint %d while loading %s.pwf", i, GetMapName());
+				g_numWaypoints = i;
+				fp.Close();
+				Initialize();
+				return false;
+			}
 
 			fp.Read(m_paths[i], sizeof(Path));
 		}
@@ -1297,7 +1321,7 @@ bool Waypoint::Load(void)
 	}
 	else
 	{
-		sprintf(m_infoBuffer, "%s.pwf is not a sypb waypoint file (header found '%s' needed '%s'", GetMapName(), header.header, FH_WAYPOINT);
+		snprintf(m_infoBuffer, sizeof(m_infoBuffer), "%s.pwf is not a sypb waypoint file (header found '%s' needed '%s'", GetMapName(), header.header, FH_WAYPOINT);
 		AddLogEntry(LOG_ERROR, m_infoBuffer);
 
 		fp.Close();
@@ -1306,9 +1330,9 @@ bool Waypoint::Load(void)
 	fp.Close();
 
 	if (strncmp(header.author, "official", 7) == 0)
-		sprintf(m_infoBuffer, "Using Official Waypoint File");
+		snprintf(m_infoBuffer, sizeof(m_infoBuffer), "Using Official Waypoint File");
 	else
-		sprintf(m_infoBuffer, "Using Waypoint File By: %s", header.author);
+		snprintf(m_infoBuffer, sizeof(m_infoBuffer), "Using Waypoint File By: %s", header.author);
 
 	for (int i = 0; i < g_numWaypoints; i++)
 		m_waypointDisplayTime[i] = 0.0f;
@@ -1342,10 +1366,11 @@ void Waypoint::Save (void)
    memset (header.header, 0, sizeof (header.header));
 
    char waypointAuthor[32];
-   sprintf(waypointAuthor, "%s", GetEntityName(g_hostEntity));
+   snprintf(waypointAuthor, sizeof(waypointAuthor), "%s", GetEntityName(g_hostEntity));
 
    strcpy (header.header, FH_WAYPOINT);
-   strcpy (header.author, waypointAuthor);
+   strncpy (header.author, waypointAuthor, sizeof (header.author) - 1);
+   header.author[sizeof (header.author) - 1] = 0;
    strncpy (header.mapName, GetMapName (), 31);
 
    header.mapName[31] = 0;
@@ -2007,33 +2032,44 @@ void Waypoint::ShowWaypointMsg(void)
 		char tempMessage[4096];
 
 		// show the information about that point
-		int length = sprintf(tempMessage, "\n\n\n\n    Waypoint Information:\n\n"
+		int length = snprintf(tempMessage, sizeof(tempMessage), "\n\n\n\n    Waypoint Information:\n\n"
 			"      Waypoint %d of %d, Radius: %.1f\n"
 			"      Flags: %s\n\n", nearestIndex, g_numWaypoints, path->radius, GetWaypointInfo(nearestIndex));
-
+		if (length < 0)
+			length = 0;
+		else if (length >= static_cast <int> (sizeof(tempMessage)))
+			length = static_cast <int> (sizeof(tempMessage)) - 1;
 
 		g_exp.DrawText(nearestIndex, tempMessage, length);
+		if (length >= static_cast <int> (sizeof(tempMessage)))
+			length = static_cast <int> (sizeof(tempMessage)) - 1;
 
 		// check if we need to show the cached point index
-		if (m_cacheWaypointIndex != -1)
+		if (m_cacheWaypointIndex != -1 && length < static_cast <int> (sizeof(tempMessage)) - 1)
 		{
-			length += sprintf(&tempMessage[length], "\n    Cached Waypoint Information:\n\n"
+			const int written = snprintf(&tempMessage[length], sizeof(tempMessage) - length, "\n    Cached Waypoint Information:\n\n"
 				"      Waypoint %d of %d, Radius: %.1f\n"
 				"      Flags: %s\n", m_cacheWaypointIndex, g_numWaypoints, m_paths[m_cacheWaypointIndex]->radius, GetWaypointInfo(m_cacheWaypointIndex));
+			if (written > 0)
+				length = (length + written < static_cast <int> (sizeof(tempMessage))) ? (length + written) : (static_cast <int> (sizeof(tempMessage)) - 1);
 		}
 
 		// check if we need to show the facing point index
-		if (m_facingAtIndex != -1)
+		if (m_facingAtIndex != -1 && length < static_cast <int> (sizeof(tempMessage)) - 1)
 		{
-			length += sprintf(&tempMessage[length], "\n    Facing Waypoint Information:\n\n"
+			const int written = snprintf(&tempMessage[length], sizeof(tempMessage) - length, "\n    Facing Waypoint Information:\n\n"
 				"      Waypoint %d of %d, Radius: %.1f\n"
 				"      Flags: %s\n", m_facingAtIndex, g_numWaypoints, m_paths[m_facingAtIndex]->radius, GetWaypointInfo(m_facingAtIndex));
+			if (written > 0)
+				length = (length + written < static_cast <int> (sizeof(tempMessage))) ? (length + written) : (static_cast <int> (sizeof(tempMessage)) - 1);
 		}
 
-		if (g_sgdWaypoint)
+		if (g_sgdWaypoint && length < static_cast <int> (sizeof(tempMessage)) - 1)
 		{
-			length += sprintf(&tempMessage[length], "\n    Hold 'E' Call [SgdWP] Menu \n"
+			const int written = snprintf(&tempMessage[length], sizeof(tempMessage) - length, "\n    Hold 'E' Call [SgdWP] Menu \n"
 				"    [Auto Put Waypoint]:%s \n", g_sautoWaypoint ? "on" : "off");
+			if (written > 0)
+				length = (length + written < static_cast <int> (sizeof(tempMessage))) ? (length + written) : (static_cast <int> (sizeof(tempMessage)) - 1);
 		}
 
 		// draw entire message
@@ -2321,11 +2357,22 @@ void Waypoint::InitPathMatrix (void)
    m_distMatrix = null;
    m_pathMatrix = null;
 
-   m_distMatrix = new int [g_numWaypoints * g_numWaypoints];
-   m_pathMatrix = new int [g_numWaypoints * g_numWaypoints];
+   if (g_numWaypoints < 1 || g_numWaypoints > Const_MaxWaypoints)
+      return;
+
+   const size_t matrixSize = static_cast <size_t> (g_numWaypoints) * static_cast <size_t> (g_numWaypoints);
+   m_distMatrix = new (std::nothrow) int [matrixSize];
+   m_pathMatrix = new (std::nothrow) int [matrixSize];
 
    if (m_distMatrix == null || m_pathMatrix == null)
-      TerminateOnMalloc ();
+   {
+      delete [] m_distMatrix;
+      delete [] m_pathMatrix;
+      m_distMatrix = null;
+      m_pathMatrix = null;
+      AddLogEntry (LOG_ERROR, "Failed to allocate path matrix for %d waypoints", g_numWaypoints);
+      return;
+   }
 
    if (LoadPathMatrix ())
       return; // matrix loaded from file

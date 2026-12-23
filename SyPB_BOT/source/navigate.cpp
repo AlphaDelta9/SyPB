@@ -27,6 +27,7 @@
 //
 
 #include <core.h>
+#include <new>
 
 ConVar sypb_dangerfactor ("sypb_dangerfactor", "800");
 
@@ -636,11 +637,13 @@ void Bot::FindShortestPath(int srcIndex, int destIndex)
 			return;
 		}
 
-		node->next = new PathNode;
+		node->next = new (std::nothrow) PathNode;
+		if (node->next == null)
+		{
+			AddLogEntry(LOG_ERROR, "Failed to allocate PathNode in FindShortestPath");
+			return;
+		}
 		node = node->next;
-
-		if (node == null)
-			TerminateOnMalloc();
 
 		node->index = srcIndex;
 		node->next = null;
@@ -677,16 +680,19 @@ PriorityQueue::PriorityQueue (void)
 {
    m_size = 0;
    m_heapSize = Const_MaxWaypoints * 4;
-   m_heap = new HeapNode_t[m_heapSize];
+   m_heap = static_cast <HeapNode_t *> (malloc (sizeof (HeapNode_t) * m_heapSize));
 
    if (m_heap == null)
-      TerminateOnMalloc ();
+   {
+      m_heapSize = 0;
+      AddLogEntry (LOG_ERROR, "Failed to allocate PriorityQueue heap");
+   }
 }
 
 PriorityQueue::~PriorityQueue (void)
 {
    if (m_heap != null)
-      delete [] m_heap;
+      free (m_heap);
 
    m_heap = null;
 }
@@ -696,11 +702,17 @@ void PriorityQueue::Insert (int value, float priority)
 {
    if (m_size >= m_heapSize)
    {
-      m_heapSize += 100;
-      m_heap = (HeapNode_t *)realloc (m_heap, sizeof (HeapNode_t) * m_heapSize);
+      const int newSize = m_heapSize + 100;
+      HeapNode_t *newHeap = static_cast <HeapNode_t *> (realloc (m_heap, sizeof (HeapNode_t) * newSize));
 
-      if (m_heap == null)
-         TerminateOnMalloc ();
+      if (newHeap == null)
+      {
+         AddLogEntry (LOG_ERROR, "Failed to grow PriorityQueue heap to %d entries", newSize);
+         return;
+      }
+
+      m_heap = newHeap;
+      m_heapSize = newSize;
    }
 
    m_heap[m_size].priority = priority;
@@ -957,10 +969,14 @@ void Bot::FindPath (int srcIndex, int destIndex, uint8_t pathType)
 
          do
          {
-            PathNode *path = new PathNode;
+            PathNode *path = new (std::nothrow) PathNode;
 
             if (path == null)
-               TerminateOnMalloc ();
+            {
+               AddLogEntry (LOG_ERROR, "Failed to allocate PathNode in A* path builder");
+               DeleteSearchNodes ();
+               return;
+            }
 
             path->index = currentIndex;
             path->next = m_navNode;

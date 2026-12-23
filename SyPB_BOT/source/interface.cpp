@@ -4094,7 +4094,10 @@ DLL_GIVEFNPTRSTODLL GiveFnptrsToDll (enginefuncs_t *functionTable, globalvars_t 
    g_serverBlendingAPI = (BlendAPI_t) g_gameLib->GetFunctionAddr ("Server_GetBlendingInterface");
 
    if (!g_funcPointers || !g_entityAPI || !g_getNewEntityAPI || !g_serverBlendingAPI)
-      TerminateOnMalloc ();
+   {
+      AddLogEntry (LOG_FATAL | LOG_IGNORE, "Failed to resolve required game DLL exports");
+      return;
+   }
 
    GetEngineFunctions (functionTable, null);
 
