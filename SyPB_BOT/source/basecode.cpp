@@ -381,6 +381,12 @@ void Bot::ZmCampPointAction(void)
 	{
 		m_zhCampPointIndex = -1;
 		m_checkCampPointTime = 0.0f;
+
+		// Fandom ZE tactic: run with knife when no zombies are close to maximize escape speed
+		if (IsZombieMode () && !m_isZombieBot && FNullEnt (m_enemy) &&
+			GetNearbyEnemiesNearPosition (pev->origin, 450) == 0 && m_currentWeapon != WEAPON_KNIFE)
+			SelectWeaponByName ("weapon_knife");
+
 		return;
 	}
 
