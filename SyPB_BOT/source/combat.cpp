@@ -61,7 +61,7 @@ int Bot::GetNearbyEnemiesNearPosition (Vector origin, int radius)
 
 void Bot::ResetCheckEnemy()
 {
-	int i, y, z;
+	int i;
 	edict_t *entity = null;
 	m_checkEnemyNum = 0;
 	for (i = 0; i < checkEnemyNum; i++)
