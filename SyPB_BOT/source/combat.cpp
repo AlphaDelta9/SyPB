@@ -27,6 +27,7 @@
 //
 
 #include <core.h>
+#include <algorithm>
 
 int Bot::GetNearbyFriendsNearPosition (Vector origin, int radius)
 {
@@ -109,37 +110,25 @@ void Bot::ResetCheckEnemy()
 		m_checkEnemyNum++;
 	}
 
+	int order[checkEnemyNum];
+	for (i = 0; i < m_checkEnemyNum; i++)
+		order[i] = i;
+
+	const Vector botOrigin = pev->origin;
+	std::sort(order, order + m_checkEnemyNum, [this, &botOrigin](int a, int b) {
+		if (m_allEnemyDistance[a] != m_allEnemyDistance[b])
+			return m_allEnemyDistance[a] < m_allEnemyDistance[b];
+
+		const float distA = (botOrigin - GetEntityOrigin(m_allEnemy[a])).GetLengthSquared();
+		const float distB = (botOrigin - GetEntityOrigin(m_allEnemy[b])).GetLengthSquared();
+		return distA < distB;
+	});
+
 	for (i = 0; i < m_checkEnemyNum; i++)
 	{
-		for (y = 0; y < m_checkEnemyNum; y++)
-		{
-			if (m_allEnemyDistance[i] > m_checkEnemyDistance[y])
-				continue;
-
-			if (m_allEnemyDistance[i] == m_checkEnemyDistance[y] && !FNullEnt(m_checkEnemy[y]))
-			{
-				if ((pev->origin - GetEntityOrigin(m_allEnemy[i])).GetLength() >
-					(pev->origin - GetEntityOrigin(m_checkEnemy[y])).GetLength())
-					continue;
-			}
-
-			for (z = m_checkEnemyNum - 1; z >= y; z--)
-			{
-				if (z == m_checkEnemyNum - 1)
-					continue;
-
-				if (m_checkEnemy[z] != null && (z+1) < checkEnemyNum)
-				{
-					m_checkEnemy[z + 1] = m_checkEnemy[z];
-					m_checkEnemyDistance[z + 1] = m_checkEnemyDistance[z];
-				}
-			}
-
-			m_checkEnemy[y] = m_allEnemy[i];
-			m_checkEnemyDistance[y] = m_allEnemyDistance[i];
-
-			break;
-		}
+		const int src = order[i];
+		m_checkEnemy[i] = m_allEnemy[src];
+		m_checkEnemyDistance[i] = m_allEnemyDistance[src];
 	}
 }
 
@@ -744,87 +733,92 @@ void Bot::FireWeapon(void)
 		pev->weapons = oldWeapons;
 
 	// SyPB Pro P.43 - Attack Ai improve
+	bool forceKnife = false;
 	if (m_isZombieBot || sypb_knifemode.GetBool())
-		goto WeaponSelectEnd;
+		forceKnife = true;
 	else if (inWater && (m_currentWeapon == WEAPON_M3 || m_currentWeapon == WEAPON_XM1014))
 		SelectBestWeapon();
 	else if (!FNullEnt(enemy) && m_skill >= 80 && !IsZombieEntity(enemy) && IsOnAttackDistance(enemy, 120.0f) &&
 		(enemy->v.health <= 30 || pev->health > enemy->v.health) && !IsOnLadder() && !IsGroupOfEnemies(pev->origin))
-		goto WeaponSelectEnd;
+		forceKnife = true;
 
-	// loop through all the weapons until terminator is found...
-	while (selectTab[selectIndex].id)
+	if (!forceKnife)
 	{
-		// is the bot carrying this weapon?
-		if (weapons & (1 << selectTab[selectIndex].id))
-		{
-			// is enough ammo available to fire AND check is better to use pistol in our current situation...
-			if ((m_ammoInClip[selectTab[selectIndex].id] > 0) && !IsWeaponBadInDistance(selectIndex, distance))
-				chosenWeaponIndex = selectIndex;
-		}
-		selectIndex++;
-	}
-	selectId = selectTab[chosenWeaponIndex].id;
-
-	// if no available weapon...
-	if (chosenWeaponIndex == 0)
-	{
-		// SyPB Pro P.49 - Reload Weapon Ai improve 
-		selectIndex = 0;
-		int primaryId = -1;
-		int secondaryId = -1;
-
+		// loop through all the weapons until terminator is found...
 		while (selectTab[selectIndex].id)
 		{
-			const int id = selectTab[selectIndex].id;
-
-			if (weapons & (1 << id))
+			// is the bot carrying this weapon?
+			if (weapons & (1 << selectTab[selectIndex].id))
 			{
-				if ((1 << id) & WeaponBits_Secondary)
-					secondaryId = selectIndex;
-				else
-					primaryId = selectIndex;
+				// is enough ammo available to fire AND check is better to use pistol in our current situation...
+				if ((m_ammoInClip[selectTab[selectIndex].id] > 0) && !IsWeaponBadInDistance(selectIndex, distance))
+					chosenWeaponIndex = selectIndex;
 			}
 			selectIndex++;
 		}
+		selectId = selectTab[chosenWeaponIndex].id;
 
-		if (m_currentWeapon == selectTab[primaryId].id || secondaryId == -1)
-			selectIndex = primaryId;
-		else if (primaryId == -1)
-			selectIndex = secondaryId;
-		else
+		// if no available weapon...
+		if (chosenWeaponIndex == 0)
 		{
-			if (g_weaponDefs[selectTab[primaryId].id].ammo1 != -1 &&
+			// SyPB Pro P.49 - Reload Weapon Ai improve 
+			selectIndex = 0;
+			int primaryId = -1;
+			int secondaryId = -1;
+
+			while (selectTab[selectIndex].id)
+			{
+				const int id = selectTab[selectIndex].id;
+
+				if (weapons & (1 << id))
+				{
+					if ((1 << id) & WeaponBits_Secondary)
+						secondaryId = selectIndex;
+					else
+						primaryId = selectIndex;
+				}
+				selectIndex++;
+			}
+
+			if (primaryId == -1 && secondaryId == -1)
+				selectIndex = -1;
+			else if (primaryId == -1)
+				selectIndex = secondaryId;
+			else if (secondaryId == -1 || m_currentWeapon == selectTab[primaryId].id)
+				selectIndex = primaryId;
+			else if (g_weaponDefs[selectTab[primaryId].id].ammo1 != -1 &&
 				m_ammo[g_weaponDefs[selectTab[primaryId].id].ammo1] >= selectTab[primaryId].minPrimaryAmmo)
 				selectIndex = primaryId;
 			else
 				selectIndex = secondaryId;
-		}
 
-		const int id = selectTab[selectIndex].id;
-		if (g_weaponDefs[id].ammo1 != -1 && m_ammo[g_weaponDefs[id].ammo1] >= selectTab[selectIndex].minPrimaryAmmo)
-		{
-			if (m_reloadState == RSTATE_NONE || m_reloadCheckTime > g_pGlobals->time || GetCurrentTask()->taskID != TASK_ESCAPEFROMBOMB)
+			if (selectIndex >= 0)
 			{
-				if (m_currentWeapon != id)
+				const int id = selectTab[selectIndex].id;
+				if (g_weaponDefs[id].ammo1 != -1 && m_ammo[g_weaponDefs[id].ammo1] >= selectTab[selectIndex].minPrimaryAmmo)
 				{
-					SelectWeaponByName(g_weaponDefs[id].className);
+					if (m_reloadState == RSTATE_NONE || m_reloadCheckTime > g_pGlobals->time || GetCurrentTask()->taskID != TASK_ESCAPEFROMBOMB)
+					{
+						if (m_currentWeapon != id)
+						{
+							SelectWeaponByName(g_weaponDefs[id].className);
+							return;
+						}
+
+						m_preReloadAmmo = m_ammoInClip[id];
+						m_isReloading = true;
+						m_fearLevel = 1.0f; // SyPB Pro P.7
+
+						RadioMessage(Radio_NeedBackup);
+					}
 					return;
 				}
-
-				m_preReloadAmmo = m_ammoInClip[id];
-				m_isReloading = true;
-				m_fearLevel = 1.0f; // SyPB Pro P.7
-
-				RadioMessage(Radio_NeedBackup);
 			}
-			return;
-		}
 
-		selectId = WEAPON_KNIFE;
+			selectId = WEAPON_KNIFE;
+		}
 	}
 
-WeaponSelectEnd:
 	// we want to fire weapon, don't reload now
 	if (!m_isReloading)
 	{
