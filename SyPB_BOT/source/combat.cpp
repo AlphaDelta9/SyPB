@@ -111,13 +111,51 @@ void Bot::ResetCheckEnemy()
 	}
 
 	int order[checkEnemyNum];
-	for (i = 0; i < m_checkEnemyNum; i++)
-		order[i] = i;
+	float threatScore[checkEnemyNum];
 
 	const Vector botOrigin = pev->origin;
-	std::sort(order, order + m_checkEnemyNum, [this, &botOrigin](int a, int b) {
-		if (m_allEnemyDistance[a] != m_allEnemyDistance[b])
-			return m_allEnemyDistance[a] < m_allEnemyDistance[b];
+	MakeVectors(pev->v_angle);
+	const Vector botForward = g_pGlobals->v_forward;
+	const bool isHumanInZombieMode = (IsZombieMode() && !m_isZombieBot);
+
+	for (i = 0; i < m_checkEnemyNum; i++)
+	{
+		order[i] = i;
+
+		float score = m_allEnemyDistance[i];
+		edict_t *candidate = m_allEnemy[i];
+
+		if (!FNullEnt(candidate))
+		{
+			const Vector toEnemy = GetEntityOrigin(candidate) - botOrigin;
+			const float rawDist = toEnemy.GetLength();
+
+			// Prioritize targets closer to the bot's current view direction
+			if (rawDist > 1.0f)
+			{
+				const Vector dirToEnemy = toEnemy * (1.0f / rawDist);
+				const float viewDot = botForward | dirToEnemy; // [-1, 1]
+				if (viewDot > 0.5f)
+					score *= 0.85f;
+				else if (viewDot < -0.25f)
+					score *= 1.15f;
+			}
+
+			// Finish wounded enemies slightly faster
+			if (candidate->v.max_health > 0.0f && (candidate->v.health / candidate->v.max_health) <= 0.35f)
+				score *= 0.85f;
+
+			// In zombie mode, humans prioritize rushing close-range zombies
+			if (isHumanInZombieMode && IsZombieEntity(candidate) && rawDist <= 320.0f)
+				score *= 0.55f;
+		}
+
+		threatScore[i] = score;
+	}
+
+	std::sort(order, order + m_checkEnemyNum, [&threatScore, this, &botOrigin](int a, int b) {
+		if (threatScore[a] != threatScore[b])
+			return threatScore[a] < threatScore[b];
 
 		const float distA = (botOrigin - GetEntityOrigin(m_allEnemy[a])).GetLengthSquared();
 		const float distB = (botOrigin - GetEntityOrigin(m_allEnemy[b])).GetLengthSquared();
