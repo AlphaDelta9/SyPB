@@ -803,6 +803,51 @@ void Bot::FireWeapon(void)
 					return;
 				}
 			}
+
+			// Tahap 3: Deployables (turret/mine/drone) near camp/goal points or enemy groups
+			if ((m_csnWpnFlags & WPNFLAG_DEPLOY_READY) && g_pGlobals->time >= m_csnDeployCooldown)
+			{
+				bool shouldDeploy = IsGroupOfEnemies(pev->origin);
+				if (!shouldDeploy && m_currentWaypointIndex >= 0 && m_currentWaypointIndex < g_numWaypoints)
+				{
+					const int wpFlags = g_waypoint->GetPath(m_currentWaypointIndex)->flags;
+					if (wpFlags & (WAYPOINT_ZMHMCAMP | WAYPOINT_CAMP | WAYPOINT_GOAL))
+						shouldDeploy = true;
+				}
+
+				if (shouldDeploy)
+				{
+					pev->button |= IN_ATTACK;
+					m_csnDeployCooldown = g_pGlobals->time + 8.0f;
+					m_csnWpnFlags &= ~WPNFLAG_DEPLOY_READY;
+					m_shootTime = g_pGlobals->time + 0.25f;
+					return;
+				}
+			}
+
+			// Tahap 3: Melee combo sequence execution (1 bit per step: 0 = LMB, 1 = RMB)
+			if ((m_csnWpnFlags & WPNFLAG_MELEE_COMBO) && m_csnComboLen > 0)
+			{
+				float maxReach = 180.0f;
+				if (m_csnMaxEffDist > 0)
+					maxReach = static_cast<float>(m_csnMaxEffDist);
+				else if (m_knifeDistance1API > 0 || m_knifeDistance2API > 0)
+					maxReach = static_cast<float>((m_knifeDistance1API > m_knifeDistance2API) ? m_knifeDistance1API : m_knifeDistance2API);
+
+				if (distance <= maxReach && g_pGlobals->time >= m_csnComboNextTime)
+				{
+					const bool useSecondary = ((m_csnComboMask >> m_csnComboIdx) & 1) != 0;
+					if (useSecondary)
+						pev->button |= IN_ATTACK2;
+					else
+						pev->button |= IN_ATTACK;
+
+					m_csnComboIdx = (m_csnComboIdx + 1) % m_csnComboLen;
+					m_csnComboNextTime = g_pGlobals->time + 0.18f;
+					m_shootTime = g_pGlobals->time + 0.08f;
+					return;
+				}
+			}
 		}
 	}
 
