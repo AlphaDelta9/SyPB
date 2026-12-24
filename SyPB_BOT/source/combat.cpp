@@ -757,6 +757,55 @@ void Bot::FireWeapon(void)
 		return;
 	}
 
+	// Optional CSN custom weapon interaction (Tahap 2: charge, anti self-damage, alt-fire)
+	if (m_csnWpnFlags != WPNFLAG_NONE)
+	{
+		if (g_pGlobals->time >= m_csnWpnFlagsExpire)
+		{
+			m_csnWpnFlags = WPNFLAG_NONE;
+			m_csnWpnFlagsExpire = 0.0f;
+		}
+		else
+		{
+			if ((m_csnWpnFlags & WPNFLAG_NO_CLOSE_FIRE) && m_csnMinSafeDist > 0 && distance < static_cast<float>(m_csnMinSafeDist))
+			{
+				pev->button &= ~IN_ATTACK;
+				m_moveSpeed = -pev->maxspeed;
+				m_shootTime = g_pGlobals->time + 0.1f;
+				return;
+			}
+
+			if (m_csnWpnFlags & WPNFLAG_CHARGE_RELEASE)
+			{
+				pev->button &= ~IN_ATTACK;
+				m_csnWpnFlags &= ~(WPNFLAG_CHARGE_RELEASE | WPNFLAG_CHARGE_HOLD);
+				m_shootTime = g_pGlobals->time + 0.15f;
+				return;
+			}
+
+			if (m_csnWpnFlags & WPNFLAG_CHARGE_HOLD)
+			{
+				pev->button |= IN_ATTACK;
+				m_shootTime = g_pGlobals->time + 0.05f;
+				return;
+			}
+
+			if ((m_csnWpnFlags & WPNFLAG_ALTFIRE_READY) && g_pGlobals->time >= m_csnAltFireCooldown)
+			{
+				const bool inMin = (m_csnMinSafeDist <= 0 || distance >= static_cast<float>(m_csnMinSafeDist));
+				const bool inMax = (m_csnMaxEffDist <= 0 || distance <= static_cast<float>(m_csnMaxEffDist));
+				if (inMin && inMax)
+				{
+					pev->button |= IN_ATTACK2;
+					m_csnAltFireCooldown = g_pGlobals->time + 0.5f;
+					m_csnWpnFlags &= ~WPNFLAG_ALTFIRE_READY;
+					m_shootTime = g_pGlobals->time + 0.1f;
+					return;
+				}
+			}
+		}
+	}
+
 	const FireDelay *delay = &g_fireDelay[0];
 	const WeaponSelect *selectTab = &g_weaponSelect[0];
 
@@ -1138,6 +1187,16 @@ bool Bot::IsWeaponBadInDistance(int weaponIndex, float distance)
 	// check is ammo available for secondary weapon
 	if (m_ammoInClip[g_weaponSelect[GetBestSecondaryWeaponCarried()].id] >= 1)
 		return false;
+
+	// Optional CSN custom weapon interaction range
+	if (m_csnMinSafeDist > 0 || m_csnMaxEffDist > 0)
+	{
+		if (m_csnMinSafeDist > 0 && distance < static_cast<float>(m_csnMinSafeDist))
+			return true;
+		if (m_csnMaxEffDist > 0 && distance > static_cast<float>(m_csnMaxEffDist))
+			return true;
+		return false;
+	}
 
 	// SyPB Pro P.35 - Plug-in Gun Attack Ai
 	if (m_gunMinDistanceAPI > 0 || m_gunMaxDistanceAPI > 0)
