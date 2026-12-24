@@ -1199,6 +1199,18 @@ void Bot::NewRound (void)
    m_waypointGoalAPI = -1;
    m_blockWeaponPickAPI = false;
 
+   // CSN custom weapon interaction state
+   m_csnWpnFlags = WPNFLAG_NONE;
+   m_csnWpnFlagsExpire = 0.0f;
+   m_csnMinSafeDist = 0;
+   m_csnMaxEffDist = 0;
+   m_csnComboMask = 0;
+   m_csnComboLen = 0;
+   m_csnComboIdx = 0;
+   m_csnComboNextTime = 0.0f;
+   m_csnAltFireCooldown = 0.0f;
+   m_csnDeployCooldown = 0.0f;
+
    m_ignoreEnemies = false;
 
    // SyPB Pro P.49 - Waypoint improve

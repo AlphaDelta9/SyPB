@@ -896,6 +896,18 @@ public:
    int m_waypointGoalAPI;
    bool m_blockWeaponPickAPI;
 
+   // CSN custom weapon interaction state (optional API extension)
+   int m_csnWpnFlags;
+   float m_csnWpnFlagsExpire;
+   int m_csnMinSafeDist;
+   int m_csnMaxEffDist;
+   int m_csnComboMask;
+   int m_csnComboLen;
+   int m_csnComboIdx;
+   float m_csnComboNextTime;
+   float m_csnAltFireCooldown;
+   float m_csnDeployCooldown;
+
    int m_wantedTeam; // player team bot wants select
    int m_wantedClass; // player model bot wants to select
 

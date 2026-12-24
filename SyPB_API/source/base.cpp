@@ -96,6 +96,16 @@ _ZombieModGameStart Amxx_ZombieModGameStart;
 typedef int(*_IgnoreEnemies) (int, int);
 _IgnoreEnemies Amxx_IgnoreEnemies;
 
+// Optional CSN custom weapon interaction API
+typedef int(*_SetWeaponFlags) (int, int, float);
+_SetWeaponFlags Amxx_SetWeaponFlags;
+
+typedef int(*_SetWeaponRange) (int, int, int);
+_SetWeaponRange Amxx_SetWeaponRange;
+
+typedef int(*_SetMeleeCombo) (int, int, int);
+_SetMeleeCombo Amxx_SetMeleeCombo;
+
 float api_version = 0.0;
 
 void SyPBDataLoad (void)
@@ -301,6 +311,11 @@ void SyPBDataLoad (void)
 	Amxx_IgnoreEnemies = (_IgnoreEnemies)GetProcAddress(dll, "Amxx_IgnoreEnemies");
 	if (!Amxx_IgnoreEnemies)
 		LogToFile("Load API::Amxx_IgnoreEnemies Failed");
+
+	// Optional CSN custom weapon interaction API (no error if absent on older sypb.dll)
+	Amxx_SetWeaponFlags = (_SetWeaponFlags)GetProcAddress(dll, "Amxx_SetWeaponFlags");
+	Amxx_SetWeaponRange = (_SetWeaponRange)GetProcAddress(dll, "Amxx_SetWeaponRange");
+	Amxx_SetMeleeCombo = (_SetMeleeCombo)GetProcAddress(dll, "Amxx_SetMeleeCombo");
 }
 
 // Check SyPB Available
@@ -590,6 +605,42 @@ static cell AMX_NATIVE_CALL amxx_IgnoreEnemies(AMX* amx, cell* params) // 1.50
 	return Amxx_IgnoreEnemies(id, ignoreEnemies);
 }
 
+static cell AMX_NATIVE_CALL amxx_SetWeaponFlags(AMX* amx, cell* params)
+{
+	if (!Amxx_SetWeaponFlags)
+		return -2;
+
+	const int id = params[1];
+	const int flags = params[2];
+	const float ttlSec = amx_ctof(params[3]);
+
+	return Amxx_SetWeaponFlags(id, flags, ttlSec);
+}
+
+static cell AMX_NATIVE_CALL amxx_SetWeaponRange(AMX* amx, cell* params)
+{
+	if (!Amxx_SetWeaponRange)
+		return -2;
+
+	const int id = params[1];
+	const int minSafeDist = params[2];
+	const int maxEffDist = params[3];
+
+	return Amxx_SetWeaponRange(id, minSafeDist, maxEffDist);
+}
+
+static cell AMX_NATIVE_CALL amxx_SetMeleeCombo(AMX* amx, cell* params)
+{
+	if (!Amxx_SetMeleeCombo)
+		return -2;
+
+	const int id = params[1];
+	const int stepMask = params[2];
+	const int stepCount = params[3];
+
+	return Amxx_SetMeleeCombo(id, stepMask, stepCount);
+}
+
 AMX_NATIVE_INFO sypb_natives[] =
 {
 	{ "is_run_sypb", amxx_runSypb },
@@ -626,6 +677,10 @@ AMX_NATIVE_INFO sypb_natives[] =
 	// 1.50
 	{ "sypb_zombie_game_start", amxx_ZombieModGameStart }, 
 	{ "sypb_ignore_enemies", amxx_IgnoreEnemies }, 
+	// Optional CSN custom weapon interaction API
+	{ "sypb_set_weapon_flags", amxx_SetWeaponFlags }, 
+	{ "sypb_set_weapon_range", amxx_SetWeaponRange }, 
+	{ "sypb_set_melee_combo", amxx_SetMeleeCombo }, 
 	{ NULL, NULL },
 };
 

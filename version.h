@@ -70,4 +70,16 @@ enum PathFlag
 	PATHFLAG_DOUBLE = (1 << 1) // must use friend for this connection
 };
 
+// Optional CSN custom weapon interaction flags (non-breaking API extension)
+enum CsnWeaponFlag
+{
+	WPNFLAG_NONE = 0,
+	WPNFLAG_ALTFIRE_READY = (1 << 0),   // Secondary/B-mode attack is ready
+	WPNFLAG_CHARGE_HOLD = (1 << 1),     // Keep attack button held to charge
+	WPNFLAG_CHARGE_RELEASE = (1 << 2),  // Release charged attack now
+	WPNFLAG_DEPLOY_READY = (1 << 3),    // Deployable (turret/mine/drone) ready
+	WPNFLAG_MELEE_COMBO = (1 << 4),     // Execute melee combo sequence
+	WPNFLAG_NO_CLOSE_FIRE = (1 << 5)    // Avoid firing below min safe distance
+};
+
 #endif // RESOURCE_INCLUDED

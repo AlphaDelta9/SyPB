@@ -3860,6 +3860,61 @@ C_DLLEXPORT int Amxx_ZombieModGameStart(int input) // 1.50
 	AutoLoadGameMode(true);
 	return 0;
 }
+
+// Optional CSN custom weapon interaction API exports
+C_DLLEXPORT int Amxx_SetWeaponFlags(int index, int flags, float ttlSec)
+{
+	index -= 1;
+	Bot *bot = g_botManager->GetBot(index);
+	if (bot == null)
+		return -2;
+
+	bot->m_csnWpnFlags = flags;
+	if (flags == WPNFLAG_NONE)
+		bot->m_csnWpnFlagsExpire = 0.0f;
+	else if (ttlSec > 0.0f)
+		bot->m_csnWpnFlagsExpire = g_pGlobals->time + ttlSec;
+	else
+		bot->m_csnWpnFlagsExpire = g_pGlobals->time + 0.5f;
+
+	API_TestMSG("Amxx_SetWeaponFlags - Index:%d Flags:0x%X TTL:%.2f", index + 1, flags, ttlSec);
+	return 1;
+}
+
+C_DLLEXPORT int Amxx_SetWeaponRange(int index, int minSafeDist, int maxEffDist)
+{
+	index -= 1;
+	Bot *bot = g_botManager->GetBot(index);
+	if (bot == null)
+		return -2;
+
+	bot->m_csnMinSafeDist = (minSafeDist > 0) ? minSafeDist : 0;
+	bot->m_csnMaxEffDist = (maxEffDist > 0) ? maxEffDist : 0;
+
+	API_TestMSG("Amxx_SetWeaponRange - Index:%d MinSafe:%d MaxEff:%d", index + 1, bot->m_csnMinSafeDist, bot->m_csnMaxEffDist);
+	return 1;
+}
+
+C_DLLEXPORT int Amxx_SetMeleeCombo(int index, int stepMask, int stepCount)
+{
+	index -= 1;
+	Bot *bot = g_botManager->GetBot(index);
+	if (bot == null)
+		return -2;
+
+	if (stepCount < 0)
+		stepCount = 0;
+	else if (stepCount > 8)
+		stepCount = 8;
+
+	bot->m_csnComboMask = stepMask;
+	bot->m_csnComboLen = stepCount;
+	bot->m_csnComboIdx = 0;
+	bot->m_csnComboNextTime = 0.0f;
+
+	API_TestMSG("Amxx_SetMeleeCombo - Index:%d Mask:0x%X Len:%d", index + 1, stepMask, stepCount);
+	return 1;
+}
 // AMXX SyPB API End
 
 // SyPB Pro P.42 - SwNPC API
